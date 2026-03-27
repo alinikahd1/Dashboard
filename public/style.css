@@ -1,0 +1,368 @@
+/* ── Base Reset & E-Ink Aesthetic ──────────────────────────── */
+
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --bg: #ffffff;
+  --fg: #0a0a0a;
+  --border: 2px solid #0a0a0a;
+  --font: 'IBM Plex Mono', 'SF Mono', 'Menlo', 'Courier New', monospace;
+}
+
+html, body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+
+/* ── Dashboard Layout (iPad Landscape 1180×820) ──────────── */
+
+body.dashboard {
+  width: 1180px;
+  height: 820px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: auto 1fr;
+  gap: 0;
+}
+
+/* Top bar: clock left, weather right */
+.top-bar {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 3px solid var(--fg);
+}
+
+.clock-section {
+  padding: 24px 32px 20px;
+  border-right: 3px solid var(--fg);
+}
+
+.clock-time {
+  font-size: 80px;
+  font-weight: 700;
+  letter-spacing: 4px;
+  line-height: 1;
+}
+
+.clock-date {
+  font-size: 16px;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  margin-top: 6px;
+  opacity: 0.7;
+}
+
+.weather-section {
+  padding: 24px 32px 20px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.weather-icon svg {
+  width: 56px;
+  height: 56px;
+}
+
+.weather-temp {
+  font-size: 64px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.weather-desc {
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-top: 4px;
+  opacity: 0.7;
+}
+
+.weather-details {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Bottom half: news left, habits right */
+.news-section {
+  padding: 20px 28px;
+  border-right: 3px solid var(--fg);
+  overflow: hidden;
+}
+
+.habits-section {
+  padding: 20px 28px;
+  overflow: hidden;
+}
+
+.section-title {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 4px;
+  margin-bottom: 16px;
+  padding-bottom: 8px;
+  border-bottom: var(--border);
+}
+
+/* ── News ─────────────────────────────────────────────────── */
+
+.news-item {
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #ccc;
+}
+
+.news-item:last-child {
+  border-bottom: none;
+}
+
+.news-headline {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.news-meta {
+  font-size: 11px;
+  margin-top: 4px;
+  opacity: 0.5;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+/* ── Habits ───────────────────────────────────────────────── */
+
+.habit-group-title {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  margin-top: 12px;
+  margin-bottom: 8px;
+  opacity: 0.5;
+}
+
+.habit-group-title:first-child {
+  margin-top: 0;
+}
+
+.habit-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 8px 0;
+  border-bottom: 1px solid #ddd;
+  cursor: default;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.habit-name {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.habit-value {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.habit-unit {
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.6;
+  margin-left: 4px;
+}
+
+.habit-logged-today {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: var(--fg);
+  border-radius: 50%;
+  margin-left: 8px;
+  vertical-align: middle;
+}
+
+/* ── Modal ────────────────────────────────────────────────── */
+
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(255,255,255,0.85);
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+.modal-box {
+  border: 3px solid var(--fg);
+  background: var(--bg);
+  padding: 32px 40px;
+  text-align: center;
+  max-width: 360px;
+}
+
+.modal-text {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 24px;
+}
+
+.modal-buttons {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+}
+
+.modal-btn {
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  padding: 10px 28px;
+  border: var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.modal-btn.confirm {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.toast {
+  display: none;
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--fg);
+  color: var(--bg);
+  padding: 10px 24px;
+  font-family: var(--font);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  z-index: 200;
+}
+
+.toast.visible {
+  display: block;
+}
+
+/* ── Admin Page ───────────────────────────────────────────── */
+
+body.admin-body {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+body.admin-body h1 {
+  font-size: 20px;
+  text-transform: uppercase;
+  letter-spacing: 4px;
+  margin-bottom: 24px;
+  padding-bottom: 12px;
+  border-bottom: 3px solid var(--fg);
+}
+
+body.admin-body h2 {
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  margin-top: 32px;
+  margin-bottom: 12px;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 24px;
+  font-size: 13px;
+}
+
+.admin-table th,
+.admin-table td {
+  border: 1px solid #ccc;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+.admin-table th {
+  background: var(--fg);
+  color: var(--bg);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 11px;
+}
+
+.admin-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-end;
+  margin-bottom: 16px;
+}
+
+.admin-form label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.admin-form input,
+.admin-form select {
+  font-family: var(--font);
+  font-size: 13px;
+  padding: 6px 8px;
+  border: var(--border);
+  background: var(--bg);
+}
+
+.admin-btn {
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  padding: 8px 16px;
+  border: var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.admin-btn.danger {
+  color: #a00;
+  border-color: #a00;
+}
+
+.admin-btn.primary {
+  background: var(--fg);
+  color: var(--bg);
+}
