@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dashboard Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body class="admin-body">
+
+  <h1>Dashboard Admin</h1>
+
+  <!-- Add Habit -->
+  <h2>Add Habit</h2>
+  <form class="admin-form" id="add-form">
+    <label>Name <input type="text" id="add-name" required></label>
+    <label>Type
+      <select id="add-type">
+        <option value="days_since">Days Since</option>
+        <option value="streak">Streak</option>
+      </select>
+    </label>
+    <label>Frequency (days) <input type="number" id="add-freq" min="1" placeholder="optional"></label>
+    <button type="submit" class="admin-btn primary">Add</button>
+  </form>
+
+  <!-- Habit List -->
+  <h2>Habits</h2>
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Type</th>
+        <th>Frequency</th>
+        <th>State</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="habit-tbody"></tbody>
+  </table>
+
+  <!-- Manual Override -->
+  <h2>Manual Override</h2>
+  <form class="admin-form" id="override-form">
+    <label>Habit
+      <select id="override-habit"></select>
+    </label>
+    <label id="override-streak-label">Streak Count
+      <input type="number" id="override-streak" min="0">
+    </label>
+    <label id="override-date-label">Last Logged / Reset Date
+      <input type="datetime-local" id="override-date">
+    </label>
+    <button type="submit" class="admin-btn primary">Override</button>
+  </form>
+
+  <!-- Export -->
+  <h2>Export</h2>
+  <a href="/api/habits/export" class="admin-btn" download>Download CSV</a>
+
+  <script src="admin.js"></script>
+</body>
+</html>
