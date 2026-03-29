@@ -1,17 +1,42 @@
 require('dotenv').config();
 const express = require('express');
 const path = require('path');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const cron = require('node-cron');
 const { resetBrokenStreaks } = require('./db/db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Parse JSON request bodies
-app.use(express.json());
+// Security headers
+app.use(helmet({
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"],
+      fontSrc: ["'self'", "https://fonts.gstatic.com"],
+      scriptSrc: ["'self'"],
+      imgSrc: ["'self'", "data:"],
+      connectSrc: ["'self'", "https://fonts.googleapis.com", "https://fonts.gstatic.com"],
+      upgradeInsecureRequests: null,
+    }
+  }
+}));
+
+// Rate limiting on API routes
+app.use('/api', rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 200,
+  standardHeaders: true,
+  legacyHeaders: false,
+}));
+
+// Parse JSON request bodies (with size limit)
+app.use(express.json({ limit: '16kb' }));
 
 // Serve static files from /public
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), { dotfiles: 'deny' }));
 
 // Disable caching on all API responses
 app.use('/api', (req, res, next) => {

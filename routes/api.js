@@ -44,7 +44,8 @@ router.get('/weather', async (req, res) => {
     weatherCache = { data: json, fetchedAt: now };
     res.json(json);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -99,7 +100,8 @@ router.get('/news', async (req, res) => {
     newsCache = { data: { articles }, fetchedAt: now };
     res.json(newsCache.data);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -110,30 +112,46 @@ router.get('/habits', (req, res) => {
   try {
     res.json(getHabitsWithState());
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Get habits error:', err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // POST create a new habit
 router.post('/habits', (req, res) => {
-  const { name, type, target_frequency_days } = req.body;
-  if (!name || !type) return res.status(400).json({ error: 'name and type are required' });
+  const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+  const type = typeof req.body.type === 'string' ? req.body.type.trim() : '';
+  const target_frequency_days = req.body.target_frequency_days;
+  if (!name || name.length > 255) return res.status(400).json({ error: 'name must be 1-255 characters' });
   if (!['days_since', 'streak'].includes(type)) {
     return res.status(400).json({ error: 'type must be days_since or streak' });
+  }
+  if (target_frequency_days != null && (!Number.isInteger(target_frequency_days) || target_frequency_days < 0 || target_frequency_days > 365)) {
+    return res.status(400).json({ error: 'target_frequency_days must be an integer 0-365' });
   }
   try {
     const habit = createHabit({ name, type, target_frequency_days });
     res.status(201).json(habit);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Create habit error:', err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // PUT update a habit
 router.put('/habits/:id', (req, res) => {
-  const { name, type, target_frequency_days } = req.body;
   const existing = getHabitById(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Habit not found' });
+  const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+  const type = typeof req.body.type === 'string' ? req.body.type.trim() : '';
+  const target_frequency_days = req.body.target_frequency_days;
+  if (name && name.length > 255) return res.status(400).json({ error: 'name must be 1-255 characters' });
+  if (type && !['days_since', 'streak'].includes(type)) {
+    return res.status(400).json({ error: 'type must be days_since or streak' });
+  }
+  if (target_frequency_days != null && (!Number.isInteger(target_frequency_days) || target_frequency_days < 0 || target_frequency_days > 365)) {
+    return res.status(400).json({ error: 'target_frequency_days must be an integer 0-365' });
+  }
   try {
     const habit = updateHabit(req.params.id, {
       name: name || existing.name,
@@ -142,7 +160,8 @@ router.put('/habits/:id', (req, res) => {
     });
     res.json(habit);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Update habit error:', err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -154,7 +173,8 @@ router.delete('/habits/:id', (req, res) => {
     deleteHabit(req.params.id);
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Delete habit error:', err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -184,7 +204,8 @@ router.post('/habits/:id/log', (req, res) => {
       res.json({ success: true, current_streak: newStreak });
     }
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -203,6 +224,12 @@ router.put('/habits/:id/override', (req, res) => {
       // days_since: insert a reset event with a custom timestamp
       const { last_reset } = req.body;
       if (!last_reset) return res.status(400).json({ error: 'last_reset timestamp required' });
+      if (typeof last_reset !== 'string' || !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}:\d{2})?/.test(last_reset)) {
+        return res.status(400).json({ error: 'last_reset must be a valid ISO timestamp' });
+      }
+      if (new Date(last_reset) > new Date()) {
+        return res.status(400).json({ error: 'last_reset cannot be in the future' });
+      }
       // Insert a backdated reset event
       const { db } = require('../db/db');
       db.prepare(
@@ -211,23 +238,33 @@ router.put('/habits/:id/override', (req, res) => {
       res.json({ success: true });
     }
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // GET export events as CSV
+function escapeCSV(str) {
+  if (str == null) return '""';
+  str = String(str);
+  // Neutralize formula injection by prefixing with a single quote
+  if (/^[=+\-@\t\r]/.test(str)) str = "'" + str;
+  return '"' + str.replace(/"/g, '""') + '"';
+}
+
 router.get('/habits/export', (req, res) => {
   try {
     const rows = exportEvents();
     let csv = 'habit_name,event_type,logged_at\n';
     for (const r of rows) {
-      csv += `"${r.habit_name}","${r.event_type}","${r.logged_at}"\n`;
+      csv += `${escapeCSV(r.habit_name)},${escapeCSV(r.event_type)},${escapeCSV(r.logged_at)}\n`;
     }
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename="habit_events.csv"');
     res.send(csv);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Export error:', err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -243,38 +280,49 @@ router.get('/reminders', (req, res) => {
     const today = dayCodes[new Date().getDay()];
     res.json(getRemindersForDay(today));
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // POST create reminder
+const VALID_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+function validateDays(input) {
+  if (!input) return 'mon,tue,wed,thu,fri,sat,sun';
+  const arr = String(input).split(',').map(d => d.trim().toLowerCase());
+  if (!arr.every(d => VALID_DAYS.includes(d))) return null;
+  return arr.join(',');
+}
+
 router.post('/reminders', (req, res) => {
-  const { text, days } = req.body;
-  if (!text) return res.status(400).json({ error: 'text is required' });
+  const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
+  if (!text || text.length > 500) return res.status(400).json({ error: 'text must be 1-500 characters' });
+  const days = validateDays(req.body.days);
+  if (!days) return res.status(400).json({ error: 'Invalid day codes' });
   try {
-    const reminder = createReminder({
-      text,
-      days: days || 'mon,tue,wed,thu,fri,sat,sun'
-    });
+    const reminder = createReminder({ text, days });
     res.status(201).json(reminder);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Create reminder error:', err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
 // PUT update reminder
 router.put('/reminders/:id', (req, res) => {
-  const { text, days, active } = req.body;
+  const text = typeof req.body.text === 'string' ? req.body.text.trim() : '';
+  if (!text || text.length > 500) return res.status(400).json({ error: 'text must be 1-500 characters' });
+  const days = validateDays(req.body.days);
+  if (!days) return res.status(400).json({ error: 'Invalid day codes' });
+  const active = req.body.active !== undefined ? (req.body.active ? 1 : 0) : 1;
   try {
-    const reminder = updateReminder(req.params.id, {
-      text,
-      days: days || 'mon,tue,wed,thu,fri,sat,sun',
-      active: active !== undefined ? active : 1
-    });
+    const reminder = updateReminder(req.params.id, { text, days, active });
     if (!reminder) return res.status(404).json({ error: 'Reminder not found' });
     res.json(reminder);
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error('Update reminder error:', err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
@@ -284,7 +332,8 @@ router.delete('/reminders/:id', (req, res) => {
     deleteReminder(req.params.id);
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
   }
 });
 
