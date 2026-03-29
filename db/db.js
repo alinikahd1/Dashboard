@@ -133,6 +133,32 @@ function resetBrokenStreaks() {
   }
 }
 
+// ── Reminders ───────────────────────────────────────────────
+
+function getAllReminders() {
+  return db.prepare('SELECT * FROM reminders ORDER BY created_at ASC').all();
+}
+
+function getRemindersForDay(dayCode) {
+  // dayCode: 'mon', 'tue', etc.
+  const all = db.prepare("SELECT * FROM reminders WHERE active = 1 ORDER BY created_at ASC").all();
+  return all.filter(r => r.days.split(',').includes(dayCode));
+}
+
+function createReminder({ text, days }) {
+  const info = db.prepare('INSERT INTO reminders (text, days) VALUES (?, ?)').run(text, days);
+  return db.prepare('SELECT * FROM reminders WHERE id = ?').get(info.lastInsertRowid);
+}
+
+function updateReminder(id, { text, days, active }) {
+  db.prepare('UPDATE reminders SET text = ?, days = ?, active = ? WHERE id = ?').run(text, days, active, id);
+  return db.prepare('SELECT * FROM reminders WHERE id = ?').get(id);
+}
+
+function deleteReminder(id) {
+  db.prepare('DELETE FROM reminders WHERE id = ?').run(id);
+}
+
 module.exports = {
   db,
   getAllHabits,
@@ -146,5 +172,10 @@ module.exports = {
   getLastReset,
   getHabitsWithState,
   exportEvents,
-  resetBrokenStreaks
+  resetBrokenStreaks,
+  getAllReminders,
+  getRemindersForDay,
+  createReminder,
+  updateReminder,
+  deleteReminder
 };

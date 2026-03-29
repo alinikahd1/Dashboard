@@ -10,7 +10,8 @@
   --bg: #ffffff;
   --fg: #0a0a0a;
   --border: 2px solid #0a0a0a;
-  --font: 'IBM Plex Mono', 'SF Mono', 'Menlo', 'Courier New', monospace;
+  --font: 'Inter', 'Helvetica Neue', 'Arial', sans-serif;
+  --muted: #444444;
 }
 
 html, body {
@@ -33,48 +34,66 @@ body.dashboard {
   gap: 0;
 }
 
-/* Top bar: clock left, weather right */
+/* Top bar: clock + weather side by side, spans left column only */
 .top-bar {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-column: 1;
+  grid-row: 1;
+  display: flex;
+  align-items: baseline;
+  padding: 28px 32px 24px;
   border-bottom: 3px solid var(--fg);
+  border-right: 3px solid var(--fg);
+  gap: 32px;
 }
 
 .clock-section {
-  padding: 24px 32px 20px;
-  border-right: 3px solid var(--fg);
+  /* no extra padding, lives inside top-bar flex */
+}
+
+.clock-time-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 420px;
 }
 
 .clock-time {
-  font-size: 80px;
+  font-size: 120px;
   font-weight: 700;
   letter-spacing: 4px;
   line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.clock-ampm {
+  font-size: 32px;
+  font-weight: 600;
+  color: var(--muted);
 }
 
 .clock-date {
-  font-size: 16px;
+  font-size: 18px;
   text-transform: uppercase;
   letter-spacing: 3px;
-  margin-top: 6px;
-  opacity: 0.7;
+  margin-top: 8px;
+  color: var(--muted);
 }
 
 .weather-section {
-  padding: 24px 32px 20px;
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 16px;
+  padding-left: 32px;
+  border-left: 3px solid var(--fg);
 }
 
 .weather-icon svg {
-  width: 56px;
-  height: 56px;
+  width: 52px;
+  height: 52px;
 }
 
 .weather-temp {
-  font-size: 64px;
+  font-size: 56px;
   font-weight: 700;
   line-height: 1;
 }
@@ -84,7 +103,7 @@ body.dashboard {
   text-transform: uppercase;
   letter-spacing: 2px;
   margin-top: 4px;
-  opacity: 0.7;
+  color: var(--muted);
 }
 
 .weather-details {
@@ -92,25 +111,75 @@ body.dashboard {
   flex-direction: column;
 }
 
-/* Bottom half: news left, habits right */
-.news-section {
-  padding: 20px 28px;
+/* Habits: full right column spanning all rows */
+.habits-section {
+  grid-column: 2;
+  grid-row: 1 / -1;
+  padding: 28px 32px;
+  overflow: hidden;
+}
+
+/* Left bottom: news + reminders stacked */
+.left-bottom {
+  grid-column: 1;
+  grid-row: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
   border-right: 3px solid var(--fg);
   overflow: hidden;
 }
 
-.habits-section {
-  padding: 20px 28px;
-  overflow: hidden;
+.news-section {
+  padding: 24px 32px;
+  flex-shrink: 0;
+}
+
+.reminders-section {
+  padding: 20px 32px;
+  border-top: 3px solid var(--fg);
+  flex-shrink: 0;
+}
+
+.reminders-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: repeat(3, auto);
+  gap: 4px 24px;
+}
+
+.reminder-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 18px;
+}
+
+.reminder-bullet {
+  width: 6px;
+  height: 6px;
+  background: var(--fg);
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.reminder-text {
+  font-weight: 500;
+}
+
+.no-reminders {
+  font-size: 14px;
+  color: var(--muted);
 }
 
 .section-title {
-  font-size: 11px;
+  font-size: 14px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 4px;
-  margin-bottom: 16px;
-  padding-bottom: 8px;
+  margin-bottom: 20px;
+  padding-bottom: 10px;
   border-bottom: var(--border);
 }
 
@@ -119,7 +188,7 @@ body.dashboard {
 .news-item {
   margin-bottom: 16px;
   padding-bottom: 16px;
-  border-bottom: 1px solid #ccc;
+  border-bottom: 1px solid #999;
 }
 
 .news-item:last-child {
@@ -127,15 +196,15 @@ body.dashboard {
 }
 
 .news-headline {
-  font-size: 15px;
+  font-size: 20px;
   font-weight: 600;
   line-height: 1.35;
 }
 
 .news-meta {
-  font-size: 11px;
-  margin-top: 4px;
-  opacity: 0.5;
+  font-size: 14px;
+  margin-top: 6px;
+  color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 1px;
 }
@@ -143,13 +212,13 @@ body.dashboard {
 /* ── Habits ───────────────────────────────────────────────── */
 
 .habit-group-title {
-  font-size: 10px;
+  font-size: 13px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 3px;
-  margin-top: 12px;
-  margin-bottom: 8px;
-  opacity: 0.5;
+  margin-top: 20px;
+  margin-bottom: 12px;
+  color: var(--muted);
 }
 
 .habit-group-title:first-child {
@@ -160,8 +229,8 @@ body.dashboard {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
-  padding: 8px 0;
-  border-bottom: 1px solid #ddd;
+  padding: 12px 0;
+  border-bottom: 1px solid #999;
   cursor: default;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
@@ -169,20 +238,20 @@ body.dashboard {
 }
 
 .habit-name {
-  font-size: 14px;
+  font-size: 20px;
   font-weight: 500;
 }
 
 .habit-value {
-  font-size: 28px;
+  font-size: 42px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .habit-unit {
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 400;
-  opacity: 0.6;
+  color: var(--muted);
   margin-left: 4px;
 }
 
@@ -304,7 +373,7 @@ body.admin-body h2 {
 
 .admin-table th,
 .admin-table td {
-  border: 1px solid #ccc;
+  border: 1px solid #999;
   padding: 8px 10px;
   text-align: left;
 }
@@ -365,4 +434,18 @@ body.admin-body h2 {
 .admin-btn.primary {
   background: var(--fg);
   color: var(--bg);
+}
+
+.day-checkboxes {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.day-checkboxes label {
+  flex-direction: row;
+  gap: 3px;
+  font-size: 12px;
+  text-transform: none;
+  letter-spacing: 0;
 }

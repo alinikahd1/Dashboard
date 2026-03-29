@@ -155,5 +155,70 @@ document.getElementById('override-form').addEventListener('submit', async (e) =>
   loadHabits();
 });
 
+// ── Reminders ───────────────────────────────────────────────
+
+let reminders = [];
+
+async function loadReminders() {
+  const res = await fetch('/api/reminders?all=true');
+  reminders = await res.json();
+  renderReminders();
+}
+
+function renderReminders() {
+  const tbody = document.getElementById('reminder-tbody');
+  if (reminders.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" style="color:var(--muted)">No reminders yet</td></tr>';
+    return;
+  }
+  tbody.innerHTML = reminders.map(r => {
+    return '<tr>' +
+      '<td>' + esc(r.text) + '</td>' +
+      '<td>' + r.days.split(',').join(', ') + '</td>' +
+      '<td>' + (r.active ? 'Yes' : 'No') + '</td>' +
+      '<td>' +
+        '<button class="admin-btn" onclick="toggleReminder(' + r.id + ', ' + r.active + ')">Toggle</button> ' +
+        '<button class="admin-btn danger" onclick="deleteReminder(' + r.id + ')">Delete</button>' +
+      '</td></tr>';
+  }).join('');
+}
+
+document.getElementById('reminder-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = document.getElementById('reminder-text').value.trim();
+  if (!text) return;
+
+  const checks = document.querySelectorAll('#reminder-days input[type="checkbox"]:checked');
+  const days = Array.from(checks).map(c => c.value).join(',');
+  if (!days) { alert('Select at least one day'); return; }
+
+  await fetch('/api/reminders', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, days })
+  });
+
+  document.getElementById('reminder-text').value = '';
+  loadReminders();
+});
+
+async function toggleReminder(id, currentActive) {
+  const r = reminders.find(x => x.id === id);
+  if (!r) return;
+  await fetch('/api/reminders/' + id, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: r.text, days: r.days, active: currentActive ? 0 : 1 })
+  });
+  loadReminders();
+}
+
+async function deleteReminder(id) {
+  if (!confirm('Delete this reminder?')) return;
+  await fetch('/api/reminders/' + id, { method: 'DELETE' });
+  loadReminders();
+}
+
 // ── Init ────────────────────────────────────────────────────
 loadHabits();
+loadReminders();

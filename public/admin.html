@@ -55,6 +55,35 @@
     <button type="submit" class="admin-btn primary">Override</button>
   </form>
 
+  <!-- Reminders -->
+  <h2>Reminders</h2>
+  <form class="admin-form" id="reminder-form">
+    <label>Text <input type="text" id="reminder-text" required placeholder="Call mom and dad"></label>
+    <label>Days
+      <div class="day-checkboxes" id="reminder-days">
+        <label><input type="checkbox" value="mon" checked> Mon</label>
+        <label><input type="checkbox" value="tue" checked> Tue</label>
+        <label><input type="checkbox" value="wed" checked> Wed</label>
+        <label><input type="checkbox" value="thu" checked> Thu</label>
+        <label><input type="checkbox" value="fri" checked> Fri</label>
+        <label><input type="checkbox" value="sat" checked> Sat</label>
+        <label><input type="checkbox" value="sun" checked> Sun</label>
+      </div>
+    </label>
+    <button type="submit" class="admin-btn primary">Add</button>
+  </form>
+  <table class="admin-table">
+    <thead>
+      <tr>
+        <th>Reminder</th>
+        <th>Days</th>
+        <th>Active</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="reminder-tbody"></tbody>
+  </table>
+
   <!-- Export -->
   <h2>Export</h2>
   <a href="/api/habits/export" class="admin-btn" download>Download CSV</a>

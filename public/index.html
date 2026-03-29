@@ -2,12 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=1180, initial-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=1180, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Dashboard</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="dashboard">
@@ -15,7 +15,10 @@
   <!-- Top Bar -->
   <div class="top-bar">
     <div class="clock-section">
-      <div class="clock-time" id="clock-time">--:--</div>
+      <div class="clock-time-row">
+        <span class="clock-time" id="clock-time">--:--</span>
+        <span class="clock-ampm" id="clock-ampm"></span>
+      </div>
       <div class="clock-date" id="clock-date">---</div>
     </div>
     <div class="weather-section">
@@ -27,10 +30,16 @@
     </div>
   </div>
 
-  <!-- News -->
-  <div class="news-section">
-    <div class="section-title">Headlines</div>
-    <div id="news-list">Loading...</div>
+  <!-- Left Bottom: News + Reminders -->
+  <div class="left-bottom">
+    <div class="news-section">
+      <div class="section-title">Headlines</div>
+      <div id="news-list">Loading...</div>
+    </div>
+    <div class="reminders-section">
+      <div class="section-title">Reminders</div>
+      <div id="reminders-list"></div>
+    </div>
   </div>
 
   <!-- Habits -->

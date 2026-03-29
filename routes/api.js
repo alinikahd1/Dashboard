@@ -11,7 +11,12 @@ const {
   getStreakState,
   upsertStreakState,
   getLastReset,
-  exportEvents
+  exportEvents,
+  getAllReminders,
+  getRemindersForDay,
+  createReminder,
+  updateReminder,
+  deleteReminder
 } = require('../db/db');
 
 // ── Weather cache ───────────────────────────────────────────
@@ -221,6 +226,63 @@ router.get('/habits/export', (req, res) => {
     res.setHeader('Content-Type', 'text/csv');
     res.setHeader('Content-Disposition', 'attachment; filename="habit_events.csv"');
     res.send(csv);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Reminders ───────────────────────────────────────────────
+
+// GET reminders for today (or all if ?all=true)
+router.get('/reminders', (req, res) => {
+  try {
+    if (req.query.all === 'true') {
+      return res.json(getAllReminders());
+    }
+    const dayCodes = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+    const today = dayCodes[new Date().getDay()];
+    res.json(getRemindersForDay(today));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST create reminder
+router.post('/reminders', (req, res) => {
+  const { text, days } = req.body;
+  if (!text) return res.status(400).json({ error: 'text is required' });
+  try {
+    const reminder = createReminder({
+      text,
+      days: days || 'mon,tue,wed,thu,fri,sat,sun'
+    });
+    res.status(201).json(reminder);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// PUT update reminder
+router.put('/reminders/:id', (req, res) => {
+  const { text, days, active } = req.body;
+  try {
+    const reminder = updateReminder(req.params.id, {
+      text,
+      days: days || 'mon,tue,wed,thu,fri,sat,sun',
+      active: active !== undefined ? active : 1
+    });
+    if (!reminder) return res.status(404).json({ error: 'Reminder not found' });
+    res.json(reminder);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// DELETE reminder
+router.delete('/reminders/:id', (req, res) => {
+  try {
+    deleteReminder(req.params.id);
+    res.json({ success: true });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

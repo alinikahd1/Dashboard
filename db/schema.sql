@@ -15,6 +15,15 @@ CREATE TABLE IF NOT EXISTS habit_events (
   logged_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- Reminders tied to days of the week
+CREATE TABLE IF NOT EXISTS reminders (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  text      TEXT NOT NULL,
+  days      TEXT NOT NULL DEFAULT 'mon,tue,wed,thu,fri,sat,sun',  -- comma-separated day codes
+  active    INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 -- Derived cache for streak habits, rebuilt from habit_events if needed
 CREATE TABLE IF NOT EXISTS streak_state (
   habit_id         INTEGER PRIMARY KEY REFERENCES habits(id) ON DELETE CASCADE,

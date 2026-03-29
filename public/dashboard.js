@@ -2,9 +2,12 @@
 
 function updateClock() {
   const now = new Date();
-  const h = String(now.getHours()).padStart(2, '0');
+  let hr = now.getHours();
+  const ampm = hr >= 12 ? 'PM' : 'AM';
+  hr = hr % 12 || 12;
   const m = String(now.getMinutes()).padStart(2, '0');
-  document.getElementById('clock-time').textContent = h + ':' + m;
+  document.getElementById('clock-time').textContent = hr + ':' + m;
+  document.getElementById('clock-ampm').textContent = ampm;
 
   const days = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   const months = ['January','February','March','April','May','June',
@@ -97,17 +100,57 @@ function escapeHtml(str) {
 fetchNews();
 setInterval(fetchNews, 15 * 60 * 1000);
 
+// ── Reminders (today's only) ────────────────────────────────
+
+async function fetchReminders() {
+  try {
+    const res = await fetch('/api/reminders');
+    const reminders = await res.json();
+    const container = document.getElementById('reminders-list');
+    if (!reminders.length) {
+      var empty = '';
+      for (var i = 0; i < 6; i++) {
+        empty += '<div class="reminder-item"><span class="reminder-bullet"></span><span class="reminder-text"></span></div>';
+      }
+      container.innerHTML = '<div class="reminders-grid">' + empty + '</div>';
+      return;
+    }
+    // Fill 6 slots (2 columns x 3 rows), empty slots get just a bullet
+    var slots = [];
+    for (var i = 0; i < 6; i++) {
+      var text = reminders[i] ? escapeHtml(reminders[i].text) : '';
+      slots.push(
+        '<div class="reminder-item">' +
+          '<span class="reminder-bullet"></span>' +
+          '<span class="reminder-text">' + text + '</span>' +
+        '</div>'
+      );
+    }
+    container.innerHTML = '<div class="reminders-grid">' + slots.join('') + '</div>';
+  } catch (e) {
+    console.error('Reminders fetch failed:', e);
+  }
+}
+
+fetchReminders();
+setInterval(fetchReminders, 5 * 60 * 1000);
+
 // ── Habits ──────────────────────────────────────────────────
 
 let habitsData = [];
 
 function computeElapsed(isoTimestamp) {
-  const diff = Date.now() - new Date(isoTimestamp).getTime();
+  // Server stores UTC without 'Z' suffix — append it so JS parses as UTC
+  const ts = isoTimestamp.endsWith('Z') ? isoTimestamp : isoTimestamp + 'Z';
+  const diff = Math.max(0, Date.now() - new Date(ts).getTime());
+  const totalMins = Math.floor(diff / 60000);
   const totalHours = Math.floor(diff / 3600000);
   const days = Math.floor(totalHours / 24);
 
-  // Under 48 hours: show hours
-  if (totalHours < 48) {
+  if (totalMins < 60) {
+    return { value: totalMins, unit: totalMins === 1 ? 'min' : 'mins' };
+  }
+  if (totalHours < 24) {
     return { value: totalHours, unit: totalHours === 1 ? 'hour' : 'hours' };
   }
   return { value: days, unit: days === 1 ? 'day' : 'days' };
