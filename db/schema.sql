@@ -30,3 +30,29 @@ CREATE TABLE IF NOT EXISTS streak_state (
   current_streak   INTEGER NOT NULL DEFAULT 0,
   last_logged_date TEXT
 );
+
+-- Budget trackers: exactly two fixed rows (shared, spring), seeded below.
+CREATE TABLE IF NOT EXISTS budget_trackers (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  key            TEXT NOT NULL UNIQUE CHECK(key IN ('shared', 'spring')),
+  label          TEXT NOT NULL,
+  monthly_budget REAL NOT NULL DEFAULT 0,
+  reset_day      INTEGER NOT NULL DEFAULT 1 CHECK(reset_day BETWEEN 1 AND 28),
+  created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+INSERT OR IGNORE INTO budget_trackers (key, label, monthly_budget, reset_day) VALUES ('shared', 'Shared', 500, 1);
+INSERT OR IGNORE INTO budget_trackers (key, label, monthly_budget, reset_day) VALUES ('spring', 'Spring', 200, 1);
+
+-- Budget expenses: permanent, mutable line items (edit/delete allowed) —
+-- unlike habit_events, this is not an append-only immutable log.
+CREATE TABLE IF NOT EXISTS budget_expenses (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  tracker_id INTEGER NOT NULL REFERENCES budget_trackers(id) ON DELETE CASCADE,
+  title      TEXT NOT NULL,
+  amount     REAL NOT NULL CHECK(amount > 0),
+  logged_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_budget_expenses_tracker ON budget_expenses(tracker_id, logged_at DESC);

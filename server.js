@@ -35,8 +35,15 @@ app.use('/api', rateLimit({
 // Parse JSON request bodies (with size limit)
 app.use(express.json({ limit: '16kb' }));
 
-// Serve static files from /public
-app.use(express.static(path.join(__dirname, 'public'), { dotfiles: 'deny' }));
+// Serve static files from /public (no caching during development)
+app.use(express.static(path.join(__dirname, 'public'), {
+  dotfiles: 'deny',
+  etag: false,
+  lastModified: false,
+  setHeaders: (res) => {
+    res.set('Cache-Control', 'no-store');
+  }
+}));
 
 // Disable caching on all API responses
 app.use('/api', (req, res, next) => {

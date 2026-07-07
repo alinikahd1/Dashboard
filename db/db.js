@@ -159,6 +159,108 @@ function deleteReminder(id) {
   db.prepare('DELETE FROM reminders WHERE id = ?').run(id);
 }
 
+// ── Budget Trackers ─────────────────────────────────────────
+
+function daysInMonth(year, monthIndex) {
+  // monthIndex is 0-based; day 0 of next month = last day of this month (UTC)
+  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+}
+
+// logged_at is stored as UTC (via datetime('now')), so the period boundary
+// must also be computed in UTC for the string comparison to be valid.
+function computePeriodStart(resetDay, now = new Date()) {
+  const y = now.getUTCFullYear();
+  const m = now.getUTCMonth();
+  const d = now.getUTCDate();
+
+  let periodYear = y, periodMonth = m;
+  if (d < resetDay) {
+    periodMonth = m - 1;
+    if (periodMonth < 0) { periodMonth = 11; periodYear = y - 1; }
+  }
+  const clampedDay = Math.min(resetDay, daysInMonth(periodYear, periodMonth));
+  const start = new Date(Date.UTC(periodYear, periodMonth, clampedDay, 0, 0, 0));
+  const pad = n => String(n).padStart(2, '0');
+  return `${start.getUTCFullYear()}-${pad(start.getUTCMonth() + 1)}-${pad(start.getUTCDate())} 00:00:00`;
+}
+
+function getAllTrackers() {
+  return db.prepare('SELECT * FROM budget_trackers ORDER BY id ASC').all();
+}
+
+function getTrackerById(id) {
+  return db.prepare('SELECT * FROM budget_trackers WHERE id = ?').get(id);
+}
+
+function updateTrackerSettings(id, { monthly_budget, reset_day }) {
+  db.prepare(
+    'UPDATE budget_trackers SET monthly_budget = ?, reset_day = ? WHERE id = ?'
+  ).run(monthly_budget, reset_day, id);
+  return getTrackerById(id);
+}
+
+function createExpense(trackerId, { title, amount }) {
+  const info = db.prepare(
+    'INSERT INTO budget_expenses (tracker_id, title, amount) VALUES (?, ?, ?)'
+  ).run(trackerId, title, amount);
+  return db.prepare('SELECT * FROM budget_expenses WHERE id = ?').get(info.lastInsertRowid);
+}
+
+function getExpenseById(id) {
+  return db.prepare('SELECT * FROM budget_expenses WHERE id = ?').get(id);
+}
+
+function updateExpense(id, { title, amount }) {
+  db.prepare(
+    "UPDATE budget_expenses SET title = ?, amount = ?, updated_at = datetime('now') WHERE id = ?"
+  ).run(title, amount, id);
+  return getExpenseById(id);
+}
+
+function deleteExpense(id) {
+  db.prepare('DELETE FROM budget_expenses WHERE id = ?').run(id);
+}
+
+function getAllExpensesForTracker(trackerId) {
+  return db.prepare(
+    'SELECT * FROM budget_expenses WHERE tracker_id = ? ORDER BY logged_at DESC, id DESC'
+  ).all(trackerId);
+}
+
+function getRecentExpensesForTracker(trackerId, limit = 3) {
+  return db.prepare(
+    'SELECT * FROM budget_expenses WHERE tracker_id = ? ORDER BY id DESC LIMIT ?'
+  ).all(trackerId, limit);
+}
+
+function getTrackerState(tracker) {
+  const periodStart = computePeriodStart(tracker.reset_day);
+  const row = db.prepare(
+    'SELECT COALESCE(SUM(amount), 0) AS spent FROM budget_expenses WHERE tracker_id = ? AND logged_at >= ?'
+  ).get(tracker.id, periodStart);
+  const spent = row.spent;
+  return {
+    ...tracker,
+    period_start: periodStart,
+    spent,
+    remaining: tracker.monthly_budget - spent,
+    recent: getRecentExpensesForTracker(tracker.id, 3)
+  };
+}
+
+function getAllTrackersWithState() {
+  return getAllTrackers().map(getTrackerState);
+}
+
+function exportBudgetExpenses() {
+  return db.prepare(`
+    SELECT t.label AS tracker_name, e.title, e.amount, e.logged_at
+    FROM budget_expenses e
+    JOIN budget_trackers t ON t.id = e.tracker_id
+    ORDER BY e.logged_at ASC
+  `).all();
+}
+
 module.exports = {
   db,
   getAllHabits,
@@ -177,5 +279,15 @@ module.exports = {
   getRemindersForDay,
   createReminder,
   updateReminder,
-  deleteReminder
+  deleteReminder,
+  getAllTrackers,
+  getTrackerById,
+  updateTrackerSettings,
+  createExpense,
+  getExpenseById,
+  updateExpense,
+  deleteExpense,
+  getAllExpensesForTracker,
+  getAllTrackersWithState,
+  exportBudgetExpenses
 };
