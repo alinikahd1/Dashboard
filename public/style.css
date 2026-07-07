@@ -135,41 +135,100 @@ body.dashboard {
   flex-shrink: 0;
 }
 
-.reminders-section {
+.budget-section {
   padding: 20px 32px;
   border-top: 3px solid var(--fg);
   flex-shrink: 0;
-}
-
-.reminders-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  grid-template-rows: repeat(3, auto);
-  gap: 4px 24px;
+  gap: 0 24px;
 }
 
-.reminder-item {
+.budget-panel {
+  padding-right: 24px;
+}
+
+.budget-panel + .budget-panel {
+  border-left: 3px solid var(--fg);
+  padding-left: 24px;
+  padding-right: 0;
+}
+
+.budget-panel-header {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 0;
-  font-size: 18px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: var(--border);
 }
 
-.reminder-bullet {
-  width: 6px;
-  height: 6px;
-  background: var(--fg);
-  border-radius: 50%;
+.budget-title {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+  font-size: 13px;
+}
+
+.budget-add-btn {
+  font-family: var(--font);
+  font-size: 16px;
+  font-weight: 700;
+  width: 26px;
+  height: 26px;
+  line-height: 1;
+  border: var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
   flex-shrink: 0;
 }
 
-.reminder-text {
-  font-weight: 500;
+.budget-remaining {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: 14px;
 }
 
-.no-reminders {
+.budget-remaining-value {
+  font-size: 40px;
+}
+
+.budget-recent {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.budget-recent-item {
+  display: flex;
+  justify-content: space-between;
   font-size: 14px;
+  padding: 4px 0;
+  border-bottom: 1px solid #999;
+}
+
+.budget-recent-item:last-child {
+  border-bottom: none;
+}
+
+.budget-recent-title {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 8px;
+}
+
+.budget-recent-price {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.budget-recent-empty {
+  font-size: 13px;
   color: var(--muted);
 }
 
@@ -265,6 +324,21 @@ body.dashboard {
   vertical-align: middle;
 }
 
+/* ── Overdue Habit Alert ──────────────────────────────────── */
+
+@keyframes overdue-pulse {
+  0%, 100% { background: rgba(180, 0, 0, 0.08); }
+  50%      { background: rgba(180, 0, 0, 0.25); }
+}
+
+.habit-card.overdue {
+  animation: overdue-pulse 2s ease-in-out infinite;
+  border-color: #b40000;
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin: 0 -16px;
+}
+
 /* ── Modal ────────────────────────────────────────────────── */
 
 .modal-overlay {
@@ -337,6 +411,39 @@ body.dashboard {
 
 .toast.visible {
   display: block;
+}
+
+#expense-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.expense-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: left;
+}
+
+.expense-form-field label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+.expense-form-field input {
+  font-family: var(--font);
+  font-size: 15px;
+  padding: 8px 10px;
+  border: var(--border);
+  background: var(--bg);
+  color: var(--fg);
+}
+
+#expense-form .modal-buttons {
+  margin-top: 4px;
 }
 
 /* ── Admin Page ───────────────────────────────────────────── */
@@ -448,4 +555,17 @@ body.admin-body h2 {
   font-size: 12px;
   text-transform: none;
   letter-spacing: 0;
+}
+
+.budget-admin-block {
+  margin-bottom: 32px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid #999;
+}
+
+.budget-admin-block h3 {
+  font-size: 14px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 12px;
 }

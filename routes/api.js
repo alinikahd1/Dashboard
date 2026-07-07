@@ -16,7 +16,16 @@ const {
   getRemindersForDay,
   createReminder,
   updateReminder,
-  deleteReminder
+  deleteReminder,
+  getAllTrackersWithState,
+  getTrackerById,
+  updateTrackerSettings,
+  createExpense,
+  getExpenseById,
+  updateExpense,
+  deleteExpense,
+  getAllExpensesForTracker,
+  exportBudgetExpenses
 } = require('../db/db');
 
 // ── Weather cache ───────────────────────────────────────────
@@ -230,8 +239,11 @@ router.put('/habits/:id/override', (req, res) => {
       if (new Date(last_reset) > new Date()) {
         return res.status(400).json({ error: 'last_reset cannot be in the future' });
       }
-      // Insert a backdated reset event
+      // Replace all reset events with the override date
       const { db } = require('../db/db');
+      db.prepare(
+        "DELETE FROM habit_events WHERE habit_id = ? AND event_type = 'reset'"
+      ).run(habit.id);
       db.prepare(
         'INSERT INTO habit_events (habit_id, event_type, logged_at) VALUES (?, ?, ?)'
       ).run(habit.id, 'reset', last_reset);
@@ -333,6 +345,125 @@ router.delete('/reminders/:id', (req, res) => {
     res.json({ success: true });
   } catch (err) {
     console.error(err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ── Budget Trackers ─────────────────────────────────────────
+
+function validateExpenseFields(body) {
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  if (!title || title.length > 255) return { error: 'title must be 1-255 characters' };
+  const amount = Number(body.amount);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
+    return { error: 'amount must be a positive number' };
+  }
+  return { title, amount };
+}
+
+// GET both trackers with computed state (remaining, spent, recent expenses)
+router.get('/budget/trackers', (req, res) => {
+  try {
+    res.json(getAllTrackersWithState());
+  } catch (err) {
+    console.error('Get budget trackers error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET full expense history for a tracker (admin)
+router.get('/budget/trackers/:id/expenses', (req, res) => {
+  const tracker = getTrackerById(req.params.id);
+  if (!tracker) return res.status(404).json({ error: 'Tracker not found' });
+  try {
+    res.json(getAllExpensesForTracker(req.params.id));
+  } catch (err) {
+    console.error('Get budget expenses error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PUT update tracker settings (monthly budget + reset day)
+router.put('/budget/trackers/:id', (req, res) => {
+  const tracker = getTrackerById(req.params.id);
+  if (!tracker) return res.status(404).json({ error: 'Tracker not found' });
+
+  const monthly_budget = Number(req.body.monthly_budget);
+  if (!Number.isFinite(monthly_budget) || monthly_budget <= 0 || monthly_budget > 100000) {
+    return res.status(400).json({ error: 'monthly_budget must be a positive number' });
+  }
+  const reset_day = Number(req.body.reset_day);
+  if (!Number.isInteger(reset_day) || reset_day < 1 || reset_day > 28) {
+    return res.status(400).json({ error: 'reset_day must be an integer 1-28' });
+  }
+
+  try {
+    res.json(updateTrackerSettings(req.params.id, { monthly_budget, reset_day }));
+  } catch (err) {
+    console.error('Update tracker error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// POST add an expense to a tracker (used by both dashboard '+' popup and admin)
+router.post('/budget/trackers/:id/expenses', (req, res) => {
+  const tracker = getTrackerById(req.params.id);
+  if (!tracker) return res.status(404).json({ error: 'Tracker not found' });
+
+  const fields = validateExpenseFields(req.body);
+  if (fields.error) return res.status(400).json({ error: fields.error });
+
+  try {
+    const expense = createExpense(req.params.id, fields);
+    res.status(201).json(expense);
+  } catch (err) {
+    console.error('Create expense error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// PUT edit an expense line item
+router.put('/budget/expenses/:id', (req, res) => {
+  const existing = getExpenseById(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Expense not found' });
+
+  const fields = validateExpenseFields(req.body);
+  if (fields.error) return res.status(400).json({ error: fields.error });
+
+  try {
+    res.json(updateExpense(req.params.id, fields));
+  } catch (err) {
+    console.error('Update expense error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// DELETE an expense line item
+router.delete('/budget/expenses/:id', (req, res) => {
+  const existing = getExpenseById(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Expense not found' });
+  try {
+    deleteExpense(req.params.id);
+    res.json({ success: true });
+  } catch (err) {
+    console.error('Delete expense error:', err);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// GET export all budget expenses as CSV
+router.get('/budget/export', (req, res) => {
+  try {
+    const rows = exportBudgetExpenses();
+    let csv = 'tracker_name,title,amount,logged_at\n';
+    for (const r of rows) {
+      csv += `${escapeCSV(r.tracker_name)},${escapeCSV(r.title)},${escapeCSV(r.amount)},${escapeCSV(r.logged_at)}\n`;
+    }
+    res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('Content-Disposition', 'attachment; filename="budget_expenses.csv"');
+    res.send(csv);
+  } catch (err) {
+    console.error('Budget export error:', err);
     res.status(500).json({ error: 'Internal server error' });
   }
 });

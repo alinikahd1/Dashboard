@@ -30,8 +30,8 @@ function renderTable() {
       '<td>' + (h.target_frequency_days || '—') + '</td>' +
       '<td>' + state + '</td>' +
       '<td>' +
-        '<button class="admin-btn" onclick="editHabit(' + h.id + ')">Edit</button> ' +
-        '<button class="admin-btn danger" onclick="deleteHabit(' + h.id + ')">Delete</button>' +
+        '<button class="admin-btn" data-edit="' + h.id + '">Edit</button> ' +
+        '<button class="admin-btn danger" data-delete="' + h.id + '">Delete</button>' +
       '</td></tr>';
   }).join('');
 }
@@ -89,23 +89,15 @@ async function editHabit(id) {
   const h = habits.find(x => x.id === id);
   if (!h) return;
 
-  const name = prompt('Habit name:', h.name);
-  if (name === null) return;
-
-  const type = prompt('Type (days_since or streak):', h.type);
-  if (type === null || !['days_since', 'streak'].includes(type)) {
-    alert('Type must be days_since or streak');
-    return;
-  }
-
-  const freq = prompt('Target frequency in days (leave blank for none):', h.target_frequency_days || '');
+  const freq = prompt('Alert after how many days? (leave blank to disable):', h.target_frequency_days || '');
+  if (freq === null) return;
 
   await fetch('/api/habits/' + id, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      name: name.trim() || h.name,
-      type,
+      name: h.name,
+      type: h.type,
       target_frequency_days: freq ? parseInt(freq) : null
     })
   });
@@ -126,8 +118,7 @@ async function deleteHabit(id) {
 
 // ── Manual Override ─────────────────────────────────────────
 
-document.getElementById('override-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+document.getElementById('override-btn').addEventListener('click', async (e) => {
   const sel = document.getElementById('override-habit');
   const opt = sel.options[sel.selectedIndex];
   if (!opt) return;
@@ -146,11 +137,17 @@ document.getElementById('override-form').addEventListener('submit', async (e) =>
     body.last_reset = new Date(dt).toISOString();
   }
 
-  await fetch('/api/habits/' + id + '/override', {
+  var res = await fetch('/api/habits/' + id + '/override', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body)
   });
+
+  if (!res.ok) {
+    var err = await res.json().catch(function() { return {}; });
+    alert('Override failed: ' + (err.error || res.status));
+    return;
+  }
 
   loadHabits();
 });
@@ -177,8 +174,8 @@ function renderReminders() {
       '<td>' + r.days.split(',').join(', ') + '</td>' +
       '<td>' + (r.active ? 'Yes' : 'No') + '</td>' +
       '<td>' +
-        '<button class="admin-btn" onclick="toggleReminder(' + r.id + ', ' + r.active + ')">Toggle</button> ' +
-        '<button class="admin-btn danger" onclick="deleteReminder(' + r.id + ')">Delete</button>' +
+        '<button class="admin-btn" data-toggle="' + r.id + '" data-active="' + r.active + '">Toggle</button> ' +
+        '<button class="admin-btn danger" data-delreminder="' + r.id + '">Delete</button>' +
       '</td></tr>';
   }).join('');
 }
@@ -219,6 +216,160 @@ async function deleteReminder(id) {
   loadReminders();
 }
 
+// ── Event Delegation (CSP blocks inline onclick) ────────────
+
+document.getElementById('habit-tbody').addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  if (btn.dataset.edit) editHabit(parseInt(btn.dataset.edit));
+  if (btn.dataset.delete) deleteHabit(parseInt(btn.dataset.delete));
+});
+
+document.getElementById('reminder-tbody').addEventListener('click', (e) => {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  if (btn.dataset.toggle) toggleReminder(parseInt(btn.dataset.toggle), parseInt(btn.dataset.active));
+  if (btn.dataset.delreminder) deleteReminder(parseInt(btn.dataset.delreminder));
+});
+
+// ── Budget Trackers ─────────────────────────────────────────
+
+let budgetTrackers = [];
+let budgetExpensesByTracker = {};
+
+async function loadBudgetTrackers() {
+  const res = await fetch('/api/budget/trackers');
+  budgetTrackers = await res.json();
+  const histories = await Promise.all(
+    budgetTrackers.map(t => fetch('/api/budget/trackers/' + t.id + '/expenses').then(r => r.json()))
+  );
+  budgetTrackers.forEach((t, i) => { budgetExpensesByTracker[t.id] = histories[i]; });
+  renderBudgetTrackers();
+}
+
+function renderBudgetTrackers() {
+  const container = document.getElementById('budget-tracker-settings');
+  container.innerHTML = budgetTrackers.map(t => {
+    const expenses = budgetExpensesByTracker[t.id] || [];
+    const rows = expenses.length === 0
+      ? '<tr><td colspan="4" style="opacity:0.5">No expenses yet</td></tr>'
+      : expenses.map(e =>
+          '<tr>' +
+            '<td>' + esc(e.title) + '</td>' +
+            '<td>' + Number(e.amount).toFixed(2) + '</td>' +
+            '<td>' + esc(e.logged_at) + '</td>' +
+            '<td>' +
+              '<button class="admin-btn" data-edit-expense="' + e.id + '">Edit</button> ' +
+              '<button class="admin-btn danger" data-delete-expense="' + e.id + '">Delete</button>' +
+            '</td></tr>'
+        ).join('');
+
+    return '<div class="budget-admin-block" data-tracker-id="' + t.id + '">' +
+      '<h3>' + esc(t.label) + '</h3>' +
+      '<form class="admin-form budget-settings-form" data-tracker-id="' + t.id + '">' +
+        '<label>Monthly Budget <input type="number" step="0.01" min="0.01" class="budget-amount-input" value="' + t.monthly_budget + '"></label>' +
+        '<label>Reset Day (1-28) <input type="number" min="1" max="28" class="budget-resetday-input" value="' + t.reset_day + '"></label>' +
+        '<button type="submit" class="admin-btn primary">Save Settings</button>' +
+      '</form>' +
+      '<form class="admin-form budget-expense-form" data-tracker-id="' + t.id + '">' +
+        '<label>Title <input type="text" class="budget-expense-title-input" required></label>' +
+        '<label>Amount <input type="number" step="0.01" min="0.01" class="budget-expense-amount-input" required></label>' +
+        '<button type="submit" class="admin-btn primary">Add Expense</button>' +
+      '</form>' +
+      '<table class="admin-table">' +
+        '<thead><tr><th>Title</th><th>Amount</th><th>Logged At</th><th>Actions</th></tr></thead>' +
+        '<tbody class="budget-expense-tbody" data-tracker-id="' + t.id + '">' + rows + '</tbody>' +
+      '</table>' +
+    '</div>';
+  }).join('');
+
+  attachBudgetListeners();
+}
+
+// Container is rebuilt via innerHTML on every reload, so listeners must be
+// re-attached each render (unlike the static habit/reminder tables).
+function attachBudgetListeners() {
+  document.querySelectorAll('.budget-settings-form').forEach(form => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const trackerId = form.dataset.trackerId;
+      const monthly_budget = parseFloat(form.querySelector('.budget-amount-input').value);
+      const reset_day = parseInt(form.querySelector('.budget-resetday-input').value, 10);
+      const res = await fetch('/api/budget/trackers/' + trackerId, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ monthly_budget, reset_day })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        alert('Save failed: ' + (err.error || res.status));
+        return;
+      }
+      loadBudgetTrackers();
+    });
+  });
+
+  document.querySelectorAll('.budget-expense-form').forEach(form => {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const trackerId = form.dataset.trackerId;
+      const title = form.querySelector('.budget-expense-title-input').value.trim();
+      const amount = parseFloat(form.querySelector('.budget-expense-amount-input').value);
+      if (!title || !amount) return;
+      await fetch('/api/budget/trackers/' + trackerId + '/expenses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, amount })
+      });
+      loadBudgetTrackers();
+    });
+  });
+
+  document.querySelectorAll('.budget-expense-tbody').forEach(tbody => {
+    tbody.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      if (btn.dataset.editExpense) editExpense(parseInt(btn.dataset.editExpense, 10));
+      if (btn.dataset.deleteExpense) deleteExpense(parseInt(btn.dataset.deleteExpense, 10));
+    });
+  });
+}
+
+async function editExpense(id) {
+  let found = null;
+  for (const trackerId in budgetExpensesByTracker) {
+    const match = budgetExpensesByTracker[trackerId].find(e => e.id === id);
+    if (match) { found = match; break; }
+  }
+  if (!found) return;
+
+  const newTitle = prompt('Title:', found.title);
+  if (newTitle === null) return;
+  const newAmountStr = prompt('Amount:', found.amount);
+  if (newAmountStr === null) return;
+  const newAmount = parseFloat(newAmountStr);
+  if (!newTitle.trim() || !newAmount || newAmount <= 0) { alert('Invalid title or amount'); return; }
+
+  const res = await fetch('/api/budget/expenses/' + id, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: newTitle.trim(), amount: newAmount })
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    alert('Update failed: ' + (err.error || res.status));
+    return;
+  }
+  loadBudgetTrackers();
+}
+
+async function deleteExpense(id) {
+  if (!confirm('Delete this expense? This cannot be undone.')) return;
+  await fetch('/api/budget/expenses/' + id, { method: 'DELETE' });
+  loadBudgetTrackers();
+}
+
 // ── Init ────────────────────────────────────────────────────
 loadHabits();
 loadReminders();
+loadBudgetTrackers();

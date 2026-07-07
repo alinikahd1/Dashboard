@@ -100,41 +100,6 @@ function escapeHtml(str) {
 fetchNews();
 setInterval(fetchNews, 15 * 60 * 1000);
 
-// ── Reminders (today's only) ────────────────────────────────
-
-async function fetchReminders() {
-  try {
-    const res = await fetch('/api/reminders');
-    const reminders = await res.json();
-    const container = document.getElementById('reminders-list');
-    if (!reminders.length) {
-      var empty = '';
-      for (var i = 0; i < 6; i++) {
-        empty += '<div class="reminder-item"><span class="reminder-bullet"></span><span class="reminder-text"></span></div>';
-      }
-      container.innerHTML = '<div class="reminders-grid">' + empty + '</div>';
-      return;
-    }
-    // Fill 6 slots (2 columns x 3 rows), empty slots get just a bullet
-    var slots = [];
-    for (var i = 0; i < 6; i++) {
-      var text = reminders[i] ? escapeHtml(reminders[i].text) : '';
-      slots.push(
-        '<div class="reminder-item">' +
-          '<span class="reminder-bullet"></span>' +
-          '<span class="reminder-text">' + text + '</span>' +
-        '</div>'
-      );
-    }
-    container.innerHTML = '<div class="reminders-grid">' + slots.join('') + '</div>';
-  } catch (e) {
-    console.error('Reminders fetch failed:', e);
-  }
-}
-
-fetchReminders();
-setInterval(fetchReminders, 5 * 60 * 1000);
-
 // ── Habits ──────────────────────────────────────────────────
 
 let habitsData = [];
@@ -168,7 +133,10 @@ function renderHabits() {
     html += '<div class="habit-group-title">Days Since</div>';
     for (const h of daysSince) {
       const elapsed = computeElapsed(h.last_reset);
-      html += '<div class="habit-card" data-id="' + h.id + '">' +
+      const ts = h.last_reset.endsWith('Z') ? h.last_reset : h.last_reset + 'Z';
+      const elapsedDays = (Date.now() - new Date(ts).getTime()) / 86400000;
+      const overdue = h.target_frequency_days != null && elapsedDays > h.target_frequency_days;
+      html += '<div class="habit-card' + (overdue ? ' overdue' : '') + '" data-id="' + h.id + '">' +
         '<span class="habit-name">' + escapeHtml(h.name) + '</span>' +
         '<span class="habit-value">' + elapsed.value + '<span class="habit-unit"> ' + elapsed.unit + '</span></span>' +
         '</div>';
@@ -262,3 +230,106 @@ function showToast(msg) {
   toast.classList.add('visible');
   setTimeout(() => toast.classList.remove('visible'), 2000);
 }
+
+// ── Budget Trackers ─────────────────────────────────────────
+
+let budgetData = [];
+
+function formatMoney(n) {
+  const sign = n < 0 ? '-' : '';
+  return sign + '$' + Math.abs(n).toFixed(0);
+}
+
+function formatMoneyPrecise(n) {
+  return '$' + n.toFixed(2);
+}
+
+function renderBudgetPanel(tracker) {
+  const key = tracker.key;
+  document.getElementById('budget-remaining-' + key).textContent = formatMoney(tracker.remaining);
+  document.getElementById('budget-total-' + key).textContent = 'of ' + formatMoney(tracker.monthly_budget);
+
+  const recentContainer = document.getElementById('budget-recent-' + key);
+  if (!tracker.recent || tracker.recent.length === 0) {
+    recentContainer.innerHTML = '<div class="budget-recent-empty">No expenses yet</div>';
+    return;
+  }
+  recentContainer.innerHTML = tracker.recent.map(e =>
+    '<div class="budget-recent-item">' +
+      '<span class="budget-recent-title">' + escapeHtml(e.title) + '</span>' +
+      '<span class="budget-recent-price">' + formatMoneyPrecise(e.amount) + '</span>' +
+    '</div>'
+  ).join('');
+}
+
+function renderBudget() {
+  budgetData.forEach(renderBudgetPanel);
+}
+
+async function fetchBudget() {
+  try {
+    const res = await fetch('/api/budget/trackers');
+    budgetData = await res.json();
+    renderBudget();
+  } catch (e) {
+    console.error('Budget fetch failed:', e);
+  }
+}
+
+fetchBudget();
+setInterval(fetchBudget, 60 * 1000);
+
+// ── Add Expense Modal ────────────────────────────────────────
+
+const expenseModal = document.getElementById('expense-modal');
+const expenseModalTitle = document.getElementById('expense-modal-title');
+const expenseForm = document.getElementById('expense-form');
+const expenseTitleInput = document.getElementById('expense-title');
+const expenseAmountInput = document.getElementById('expense-amount');
+let activeTrackerKey = null;
+
+document.querySelectorAll('.budget-add-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    activeTrackerKey = btn.dataset.trackerKey;
+    const tracker = budgetData.find(t => t.key === activeTrackerKey);
+    expenseModalTitle.textContent = 'Add Expense — ' + (tracker ? tracker.label : '');
+    expenseForm.reset();
+    expenseModal.classList.add('active');
+    expenseTitleInput.focus();
+  });
+});
+
+document.getElementById('expense-modal-cancel').addEventListener('click', () => {
+  expenseModal.classList.remove('active');
+  activeTrackerKey = null;
+});
+
+expenseForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!activeTrackerKey) return;
+  const tracker = budgetData.find(t => t.key === activeTrackerKey);
+  if (!tracker) return;
+
+  const title = expenseTitleInput.value.trim();
+  const amount = parseFloat(expenseAmountInput.value);
+  if (!title || !amount || amount <= 0) return;
+
+  try {
+    const res = await fetch('/api/budget/trackers/' + tracker.id + '/expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title, amount })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      showToast(err.error || 'Error adding expense');
+      return;
+    }
+    expenseModal.classList.remove('active');
+    activeTrackerKey = null;
+    showToast('Expense added');
+    fetchBudget();
+  } catch (e) {
+    showToast('Error adding expense');
+  }
+});

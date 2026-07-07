@@ -52,7 +52,7 @@
     <label id="override-date-label">Last Logged / Reset Date
       <input type="datetime-local" id="override-date">
     </label>
-    <button type="submit" class="admin-btn primary">Override</button>
+    <button type="button" class="admin-btn primary" id="override-btn">Override</button>
   </form>
 
   <!-- Reminders -->
@@ -84,9 +84,14 @@
     <tbody id="reminder-tbody"></tbody>
   </table>
 
+  <!-- Budget Trackers -->
+  <h2>Budget Trackers</h2>
+  <div id="budget-tracker-settings"></div>
+
   <!-- Export -->
   <h2>Export</h2>
-  <a href="/api/habits/export" class="admin-btn" download>Download CSV</a>
+  <a href="/api/habits/export" class="admin-btn" download>Download Habits CSV</a>
+  <a href="/api/budget/export" class="admin-btn" download>Download Budget CSV</a>
 
   <script src="admin.js"></script>
 </body>
